@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Codex du Brave</title>
+    <style>
+        :root {
+            --bg-dark: #0a0a0a;
+            --card-bg: #151515;
+            --acier: #5d7a7a;
+            --parchemin: #c4a484;
+            --oeuvre: #8b5a2b;
+            --sang: #8b0000;
+            --gold: #d4af37;
+        }
+
+        body { background-color: var(--bg-dark); color: #e0e0e0; font-family: 'Segoe UI', serif; margin: 0; display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 450px; min-height: 100vh; background: var(--card-bg); padding: 20px; box-sizing: border-box; }
+
+        /* ACCUEIL */
+        #welcome-screen { text-align: center; }
+        .class-card { background: #1a1a1a; border: 1px solid #333; border-radius: 10px; padding: 15px; margin-bottom: 15px; text-align: left; cursor: pointer; border-left: 4px solid #333; }
+        .class-card:hover { border-color: var(--gold); background: #222; }
+        .c-name { color: var(--gold); font-weight: bold; font-size: 1.1rem; display: block; }
+        .c-goal { font-size: 0.8rem; color: #ccc; margin: 5px 0; }
+        .c-apo { font-size: 0.7rem; color: #777; font-style: italic; border-top: 1px solid #333; padding-top: 5px; }
+
+        /* INTERFACE JEU */
+        #game-interface { display: none; }
+        .header-stats { background: #000; border: 1px solid var(--gold); padding: 15px; border-radius: 10px; margin-bottom: 20px; position: sticky; top: 10px; z-index: 100; box-shadow: 0 8px 16px rgba(0,0,0,0.5); }
+        .xp-bar-bg { background: #222; height: 12px; border-radius: 6px; margin: 10px 0; overflow: hidden; border: 1px solid #333; }
+        .xp-bar-fill { background: linear-gradient(90deg, var(--sang), var(--gold)); height: 100%; width: 0%; transition: width 0.5s; }
+        
+        /* JOURNAL AVEC SUPPRESSION */
+        .journal-box { background: #111; border: 1px dashed #444; padding: 12px; border-radius: 8px; margin-bottom: 20px; }
+        .journal-title { font-size: 0.7rem; color: var(--gold); text-transform: uppercase; margin-bottom: 10px; letter-spacing: 1px; }
+        .journal-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+        .tag { font-size: 0.65rem; background: #222; border: 1px solid #444; padding: 4px 8px; border-radius: 4px; color: #aaa; cursor: pointer; transition: 0.2s; }
+        .tag:hover { background: var(--sang); color: white; border-color: white; }
+        .tag::after { content: " ✕"; font-size: 0.5rem; opacity: 0.5; }
+
+        .inertia-msg { background: rgba(139, 0, 0, 0.2); border: 1px solid var(--sang); color: #ff9999; padding: 10px; border-radius: 8px; font-size: 0.75rem; margin-bottom: 15px; text-align: center; display: none; }
+
+        .deck-section { margin-bottom: 30px; opacity: 0.4; transition: 0.3s; }
+        .deck-section.highlight { opacity: 1; }
+        .deck-title { font-size: 0.8rem; text-transform: uppercase; margin-bottom: 12px; font-weight: bold; display: flex; align-items: center; gap: 8px; }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .card { background: #1a1a1a; border: 1px solid #333; padding: 12px; border-radius: 8px; cursor: pointer; border-left: 4px solid #444; display: flex; flex-direction: column; justify-content: space-between; min-height: 85px; transition: 0.2s; }
+        .card:active { transform: scale(0.96); background: #222; }
+        .card-n { font-size: 0.85rem; font-weight: bold; color: #fff; }
+        .card-d { font-size: 0.65rem; color: #999; font-style: italic; margin-top: 4px; line-height: 1.2; }
+        .card-x { font-size: 0.7rem; font-weight: bold; color: var(--gold); align-self: flex-end; }
+
+        .btn-reset { margin: 40px 0; background: none; border: none; color: #444; font-size: 0.7rem; width: 100%; cursor: pointer; text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <div id="welcome-screen">
+        <h1 style="color:var(--gold); letter-spacing: 2px; margin-top: 30px;">CODEX DU BRAVE</h1>
+        <p style="font-style:italic; color:#888; font-size:0.9rem;">"Le pèlerinage commence ici."</p>
+        <div id="class-picker" style="margin-top:25px;"></div>
+    </div>
+
+    <div id="game-interface">
+        <div id="inertia-alert" class="inertia-msg">⚠️ INERTIA : -<span id="loss-val">0</span> XP</div>
+        
+        <div class="header-stats">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span id="p-rank" style="font-weight:bold; color:var(--gold)">NOVICE</span>
+                <span id="p-class" style="font-size:0.6rem; border:1px solid #444; padding:2px 6px; border-radius:4px; text-transform:uppercase;"></span>
+            </div>
+            <div class="xp-bar-bg"><div id="xp-fill" class="xp-bar-fill"></div></div>
+            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:#888">
+                <span>XP: <span id="p-xp" style="color:#eee">0</span></span>
+                <span>Objectif: <span id="p-goal">650</span></span>
+            </div>
+        </div>
+
+        <div class="journal-box">
+            <div class="journal-title">Journal du jour (cliquer pour annuler)</div>
+            <div id="journal-tags" class="journal-tags"></div>
+        </div>
+
+        <div id="decks-container"></div>
+        <button class="btn-reset" onclick="resetAll()">Réinitialiser tout le pèlerinage</button>
+    </div>
+</div>
+
+<script>
+    const RANGS = [
+        { name: "Novice", goal: 650 }, { name: "Soudard", goal: 2500 },
+        { name: "Écuyer", goal: 6000 }, { name: "Sergent", goal: 12000 },
+        { name: "Chevalier", goal: 25000 }, { name: "Légende", goal: 999999 }
+    ];
+
+    const CLASSES = [
+        { name: "LE FORESTIER", maj: "Acier", min: "Œuvre", goal: "Vaincre l'inertie, force de la nature.", apo: "LE GRAND-VENEUR" },
+        { name: "LE PALADIN", maj: "Acier", min: "Parchemin", goal: "Vaincre la lâcheté, bastion de discipline.", apo: "LE SENTINELLE-ÉTERNEL" },
+        { name: "LE FORGERON", maj: "Œuvre", min: "Acier", goal: "Vaincre l'immatériel, trace physique.", apo: "LE MAÎTRE-D'ŒUVRE" },
+        { name: "LE TROUBADOUR", maj: "Œuvre", min: "Parchemin", goal: "Vaincre l'isolement, recréer du lien.", apo: "LE CHANTRE DES CENDRES" },
+        { name: "LE STRATÈGE", maj: "Parchemin", min: "Acier", goal: "Vaincre le chaos, dompter le temps.", apo: "LE SÉNÉCHAL DES HEURES" },
+        { name: "LE CARTOGRAPHE", maj: "Parchemin", min: "Œuvre", goal: "Vaincre l'errance, donner un sens.", apo: "L’ÉCLAIREUR D’ÂME" }
+    ];
+
+    const DECKS = [
+        { id: "Sang", icon: "🩸", color: "var(--sang)", cards: [{n:"Rite du Givre",d:"30s froid",x:5},{n:"Élixir de Vie",d:"Diète saine",x:5},{n:"Éveil du Guetteur",d:"Sommeil 6h+",x:5},{n:"Serment du Silence",d:"Zéro écran",x:5}]},
+        { id: "Acier", icon: "⚔️", color: "var(--acier)", cards: [{n:"Épreuve du Fer",d:"Musculation",x:10},{n:"Cavalcade",d:"Marche 30m",x:10},{n:"Roseaux de Pierre",d:"Stretching",x:10},{n:"Marche de Guerre",d:"Lesté",x:10}]},
+        { id: "Parchemin", icon: "📜", color: "var(--parchemin)", cards: [{n:"Oraison du Silence",d:"Méditation",x:10},{n:"Trait de Plume",d:"Écriture",x:10},{n:"Cartographie",d:"Planifier",x:10},{n:"L'Exégèse",d:"Lecture philo",x:10}]},
+        { id: "Œuvre", icon: "🛠️", color: "var(--oeuvre)", cards: [{n:"La Taille",d:"Création/Art",x:10},{n:"La Restauration",d:"Réparer",x:10},{n:"L'Apprentissage",d:"Apprendre",x:10},{n:"Le Labeur Noble",d:"Corvée",x:10}]}
+    ];
+
+    let pelerin = JSON.parse(localStorage.getItem('codex_v6')) || { xp: 0, classe: null, lastAction: Date.now(), journal: [] };
+
+    function save() { localStorage.setItem('codex_v6', JSON.stringify(pelerin)); }
+
+    function init() {
+        if (!pelerin.classe) {
+            renderWelcome();
+        } else {
+            cleanJournal();
+            checkInertia();
+            renderGame();
+        }
+    }
+
+    function renderWelcome() {
+        const picker = document.getElementById('class-picker');
+        picker.innerHTML = '';
+        CLASSES.forEach(c => {
+            const d = document.createElement('div');
+            d.className = 'class-card';
+            d.innerHTML = `<span class="c-name">${c.name}</span><div class="c-goal">${c.goal}</div><div class="c-apo">Apothéose : ${c.apo}</div>`;
+            d.onclick = () => { pelerin.classe = c; pelerin.lastAction = Date.now(); save(); renderGame(); };
+            picker.appendChild(d);
+        });
+    }
+
+    function renderGame() {
+        document.getElementById('welcome-screen').style.display = 'none';
+        document.getElementById('game-interface').style.display = 'block';
+        
+        const container = document.getElementById('decks-container');
+        container.innerHTML = '';
+        
+        DECKS.forEach(deck => {
+            const isH = (pelerin.classe.maj === deck.id || pelerin.classe.min === deck.id || deck.id === "Sang");
+            const sec = document.createElement('div');
+            sec.className = `deck-section ${isH ? 'highlight' : ''}`;
+            sec.innerHTML = `<div class="deck-title" style="color:${deck.color}">${deck.icon} PILIER ${deck.id.toUpperCase()}</div>`;
+            
+            const grid = document.createElement('div');
+            grid.className = 'grid';
+            deck.cards.forEach(card => {
+                const el = document.createElement('div');
+                el.className = 'card'; el.style.borderColor = deck.color;
+                el.innerHTML = `<div><span class="card-n">${card.n}</span><div class="card-d">${card.d}</div></div><span class="card-x">+${card.x} XP</span>`;
+                el.onclick = () => {
+                    pelerin.xp += card.x;
+                    pelerin.lastAction = Date.now();
+                    pelerin.journal.push({ n: card.n, x: card.x, d: new Date().toLocaleDateString() });
+                    save(); updateUI();
+                };
+                grid.appendChild(el);
+            });
+            sec.appendChild(grid); container.appendChild(sec);
+        });
+        updateUI();
+    }
+
+    function removeAction(index) {
+        const action = pelerin.journal[index];
+        if(confirm(`Annuler l'action "${action.n}" (-${action.x} XP) ?`)) {
+            pelerin.xp = Math.max(0, pelerin.xp - action.x);
+            pelerin.journal.splice(index, 1);
+            save();
+            updateUI();
+        }
+    }
+
+    function updateUI() {
+        let rank = RANGS[0];
+        for (let r of RANGS) { if (pelerin.xp >= r.goal) continue; rank = r; break; }
+        
+        document.getElementById('p-xp').innerText = pelerin.xp;
+        document.getElementById('p-rank').innerText = rank.name;
+        document.getElementById('p-goal').innerText = rank.goal;
+        document.getElementById('p-class').innerText = pelerin.classe.name;
+        document.getElementById('xp-fill').style.width = (pelerin.xp / rank.goal * 100) + "%";
+
+        const jContainer = document.getElementById('journal-tags');
+        if (pelerin.journal.length === 0) {
+            jContainer.innerHTML = '<em style="font-size:0.6rem; color:#555;">Aucune action aujourd\'hui...</em>';
+        } else {
+            jContainer.innerHTML = '';
+            pelerin.journal.forEach((entry, index) => {
+                const tag = document.createElement('span');
+                tag.className = 'tag';
+                tag.innerText = entry.n;
+                tag.onclick = () => removeAction(index);
+                jContainer.appendChild(tag);
+            });
+        }
+    }
+
+    function checkInertia() {
+        const diff = (Date.now() - pelerin.lastAction) / (1000 * 60 * 60);
+        if (diff > 72) {
+            const loss = (Math.floor((diff - 72) / 24) + 1) * 10;
+            pelerin.xp = Math.max(0, pelerin.xp - loss);
+            document.getElementById('inertia-alert').style.display = 'block';
+            document.getElementById('loss-val').innerText = loss;
+            save();
+        }
+    }
+
+    function cleanJournal() {
+        const today = new Date().toLocaleDateString();
+        pelerin.journal = pelerin.journal.filter(e => e.d === today);
+        save();
+    }
+
+    function resetAll() {
+        if(confirm("Voulez-vous vraiment effacer votre progression ?")) { localStorage.removeItem('codex_v6'); location.reload(); }
+    }
+
+    init();
+</script>
+</body>
+</html>
+
+
+Obtenir Microsoft OneNote: https://aka.ms/GetOneNoteMobile
